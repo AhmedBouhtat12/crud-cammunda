@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_1"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+
+  <bpmn:process id="OrderProcess" name="Order Management Process" isExecutable="true">
+
+    <bpmn:startEvent id="StartEvent" name="Order Created">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:serviceTask id="ValidateOrder" name="Validate Order"
+                      camunda:delegateExpression="${validateOrderDelegate}">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_1" name="Order Valid?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Valid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="CheckInventory" name="Check Inventory"
+                      camunda:delegateExpression="${checkInventoryDelegate}">
+      <bpmn:incoming>Flow_Valid</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_2" name="Inventory Available?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_Available</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Unavailable</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ProcessPayment" name="Process Payment"
+                      camunda:delegateExpression="${processPaymentDelegate}">
+      <bpmn:incoming>Flow_Available</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_3" name="Payment Success?">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_PaymentOk</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PaymentFailed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="SendConfirmation" name="Send Confirmation"
+                      camunda:delegateExpression="${sendNotificationDelegate}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="notificationType">ORDER_CONFIRMED</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_PaymentOk</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="SendFailureNotif" name="Send Failure Notification"
+                      camunda:delegateExpression="${sendNotificationDelegate}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="notificationType">PAYMENT_FAILED</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_PaymentFailed</bpmn:incoming>
+      <bpmn:incoming>Flow_Invalid</bpmn:incoming>
+      <bpmn:incoming>Flow_Unavailable</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEnd2</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent" name="Order Completed">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent2" name="Order Failed">
+      <bpmn:incoming>Flow_ToEnd2</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent" targetRef="ValidateOrder"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="ValidateOrder" targetRef="Gateway_1"/>
+    <bpmn:sequenceFlow id="Flow_Valid" name="Yes" sourceRef="Gateway_1" targetRef="CheckInventory">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${orderValid == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Invalid" name="No" sourceRef="Gateway_1" targetRef="SendFailureNotif">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${orderValid == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="CheckInventory" targetRef="Gateway_2"/>
+    <bpmn:sequenceFlow id="Flow_Available" name="Yes" sourceRef="Gateway_2" targetRef="ProcessPayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${inventoryAvailable == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Unavailable" name="No" sourceRef="Gateway_2" targetRef="SendFailureNotif">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${inventoryAvailable == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="ProcessPayment" targetRef="Gateway_3"/>
+    <bpmn:sequenceFlow id="Flow_PaymentOk" name="Yes" sourceRef="Gateway_3" targetRef="SendConfirmation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentSuccess == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PaymentFailed" name="No" sourceRef="Gateway_3" targetRef="SendFailureNotif">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentSuccess == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="SendConfirmation" targetRef="EndEvent"/>
+    <bpmn:sequenceFlow id="Flow_ToEnd2" sourceRef="SendFailureNotif" targetRef="EndEvent2"/>
+
+  </bpmn:process>
+</bpmn:definitions>

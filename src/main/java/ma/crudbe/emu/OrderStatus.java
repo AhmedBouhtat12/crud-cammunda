@@ -1,0 +1,15 @@
+package ma.crudbe.emu;
+
+public enum OrderStatus {
+    PENDING,
+    VALIDATED,
+    INVENTORY_CHECKED,
+    PAYMENT_PROCESSING,
+    PAYMENT_COMPLETED,
+    PAYMENT_FAILED,
+    PROCESSING,
+    SHIPPED,
+    DELIVERED,
+    CANCELLED,
+    REJECTED
+}
